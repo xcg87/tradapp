@@ -35,7 +35,7 @@ export default function ContratosPage() {
       });
 
       setPaginasLeidas(paginas.length);
-      const tamanoLote = 2;
+      const tamanoLote = 1;
       let acumuladas: ActividadContrato[] = [];
       let totalDetectado: number | null = null;
 
@@ -51,7 +51,13 @@ export default function ContratosPage() {
           body: JSON.stringify({ paginas: lote }),
         });
 
-        const data = await res.json();
+        const rawText = await res.text();
+        let data;
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          throw new Error(idioma === 'es' ? 'Tiempo agotado en servidor al leer la pagina ' + inicio + '. Intenta de nuevo.' : 'Server timeout reading page ' + inicio + '. Please try again.');
+        }
         if (!res.ok) throw new Error(data.error || 'Error analizando paginas');
         if (data.total_contrato_detectado !== null && data.total_contrato_detectado !== undefined) totalDetectado = Number(data.total_contrato_detectado);
 

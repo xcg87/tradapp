@@ -50,7 +50,8 @@ export function ObraProvider({ children }: { children: React.ReactNode }) {
         console.error('Error cargando obras:', error.message);
         setObras([]);
       } else if (data && data.length > 0) {
-        setObras(data);
+        const unicas = Array.from(new Map(data.map((item) => [item.id, item])).values());
+        setObras(unicas);
         const guardada = typeof window !== 'undefined'
           ? localStorage.getItem('tradapp_obra_activa_id')
           : null;
@@ -131,7 +132,7 @@ export function ObraProvider({ children }: { children: React.ReactNode }) {
         return null;
       }
 
-      setObras((prev) => [...prev, data]);
+      setObras((prev) => prev.some((o) => o.id === data.id) ? prev : [...prev, data]);
       seleccionarObra(data.id);
       return data;
     } catch (err: any) {

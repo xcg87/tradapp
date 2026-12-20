@@ -20,7 +20,7 @@ export async function convertirPdfAImagenes(
     if (onProgreso) onProgreso(numPagina, totalPaginas);
 
     const page = await pdf.getPage(numPagina);
-    const viewport = page.getViewport({ scale: 1.8 });
+    const viewport = page.getViewport({ scale: 1.4 });
 
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
@@ -35,7 +35,7 @@ export async function convertirPdfAImagenes(
       viewport: viewport,
     }).promise;
 
-    const base64 = canvas.toDataURL('image/jpeg', 0.8);
+    const base64 = canvas.toDataURL('image/jpeg', 0.72);
     paginas.push({ pagina: numPagina, base64 });
 
     canvas.width = 0;

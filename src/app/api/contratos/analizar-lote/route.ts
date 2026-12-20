@@ -4,13 +4,11 @@ import { CONTRACT_EXTRACTION_PROMPT } from '@/lib/contratos/promptContrato';
 
 export const maxDuration = 60;
 
-const MODELOS_FALLBACK = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+const MODELOS_FALLBACK = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
 
 function limpiarYParsearJson(texto: string) {
   let limpio = texto.trim();
-  // Quitar bloques `json ... ` si existen
   limpio = limpio.replace(/^`(?:json)?\s*/i, '').replace(/\s*`$/i, '');
-  // Quitar comas colgantes antes de } o ] (causa comun de "Expected double-quoted property name")
   limpio = limpio.replace(/,\s*([}\]])/g, '');
   return JSON.parse(limpio);
 }
@@ -19,37 +17,34 @@ async function generarConReintentos(ai: GoogleGenAI, contents: any[]) {
   let ultimoError: any = null;
 
   for (const modelo of MODELOS_FALLBACK) {
-    for (let intento = 1; intento <= 2; intento++) {
-      try {
-        const response = await ai.models.generateContent({
-          model: modelo,
-          contents,
-          config: {
-            responseMimeType: 'application/json',
-            temperature: 0.1,
-            maxOutputTokens: 8192,
-          },
-        });
-        if (response.text) {
-          return limpiarYParsearJson(response.text);
-        }
-      } catch (err: any) {
-        ultimoError = err;
-        const msg = String(err?.message || '');
-        if (
-          msg.includes('503') ||
-          msg.includes('UNAVAILABLE') ||
-          msg.includes('429') ||
-          err instanceof SyntaxError
-        ) {
-          await new Promise((r) => setTimeout(r, 2000 * intento));
-          continue;
-        }
-        if (msg.includes('404') || msg.includes('NOT_FOUND')) {
-          break;
-        }
-        throw err;
+    try {
+      const response = await ai.models.generateContent({
+        model: modelo,
+        contents,
+        config: {
+          responseMimeType: 'application/json',
+          temperature: 0.1,
+          maxOutputTokens: 8192,
+          thinkingConfig: { thinkingBudget: 0 },
+        },
+      });
+      if (response.text) {
+        return limpiarYParsearJson(response.text);
       }
+    } catch (err: any) {
+      ultimoError = err;
+      const msg = String(err?.message || '');
+      if (
+        msg.includes('503') ||
+        msg.includes('UNAVAILABLE') ||
+        msg.includes('429') ||
+        msg.includes('404') ||
+        msg.includes('NOT_FOUND') ||
+        err instanceof SyntaxError
+      ) {
+        continue;
+      }
+      throw err;
     }
   }
 
@@ -66,7 +61,7 @@ export async function POST(req: Request) {
 
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
-      return NextResponse.json({ error: 'Falta configurar GEMINI_API_KEY en .env.local' }, { status: 500 });
+      return NextResponse.json({ error: 'Falta configurar GEMINI_API_KEY en Vercel' }, { status: 500 });
     }
 
     const ai = new GoogleGenAI({ apiKey });

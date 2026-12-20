@@ -4,7 +4,7 @@ import { CONTRACT_EXTRACTION_PROMPT } from '@/lib/contratos/promptContrato';
 
 export const maxDuration = 60;
 
-const MODELOS_FALLBACK = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+const MODELOS_FALLBACK = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
 
 function limpiarYParsearJson(texto: string) {
   let limpio = texto.trim();
@@ -16,37 +16,40 @@ function limpiarYParsearJson(texto: string) {
 async function generarConReintentos(ai: GoogleGenAI, contents: any[]) {
   let ultimoError: any = null;
 
-  for (const modelo of MODELOS_FALLBACK) {
-    try {
-      const response = await ai.models.generateContent({
-        model: modelo,
-        contents,
-        config: {
-          responseMimeType: 'application/json',
-          maxOutputTokens: 8192,
-        },
-      });
-      if (response.text) {
-        return limpiarYParsearJson(response.text);
+  for (let ronda = 1; ronda <= 2; ronda++) {
+    for (const modelo of MODELOS_FALLBACK) {
+      try {
+        const response = await ai.models.generateContent({
+          model: modelo,
+          contents,
+          config: {
+            responseMimeType: 'application/json',
+            maxOutputTokens: 8192,
+          },
+        });
+        if (response.text) {
+          return limpiarYParsearJson(response.text);
+        }
+      } catch (err: any) {
+        ultimoError = err;
+        const msg = String(err?.message || '');
+        if (
+          msg.includes('503') ||
+          msg.includes('UNAVAILABLE') ||
+          msg.includes('429') ||
+          msg.includes('404') ||
+          msg.includes('NOT_FOUND') ||
+          err instanceof SyntaxError
+        ) {
+          await new Promise((r) => setTimeout(r, 2000 * ronda));
+          continue;
+        }
+        throw err;
       }
-    } catch (err: any) {
-      ultimoError = err;
-      const msg = String(err?.message || '');
-      if (
-        msg.includes('503') ||
-        msg.includes('UNAVAILABLE') ||
-        msg.includes('429') ||
-        msg.includes('404') ||
-        msg.includes('NOT_FOUND') ||
-        err instanceof SyntaxError
-      ) {
-        continue;
-      }
-      throw err;
     }
   }
 
-  throw ultimoError || new Error('No se pudo procesar este lote de paginas.');
+  throw ultimoError || new Error('Los servidores de IA estan ocupados temporalmente. Intenta en unos segundos.');
 }
 
 export async function POST(req: Request) {

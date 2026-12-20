@@ -4,7 +4,7 @@ import { CONTRACT_EXTRACTION_PROMPT } from '@/lib/contratos/promptContrato';
 
 export const maxDuration = 60;
 
-const MODELOS_FALLBACK = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview'];
+const MODELOS_FALLBACK = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
 
 function limpiarYParsearJson(texto: string) {
   let limpio = texto.trim();
@@ -23,7 +23,6 @@ async function generarConReintentos(ai: GoogleGenAI, contents: any[]) {
         contents,
         config: {
           responseMimeType: 'application/json',
-          temperature: 0.1,
           maxOutputTokens: 8192,
         },
       });
@@ -63,7 +62,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Falta configurar GEMINI_API_KEY en Vercel' }, { status: 500 });
     }
 
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
 
     const contents: any[] = [
       CONTRACT_EXTRACTION_PROMPT +

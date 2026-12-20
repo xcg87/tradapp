@@ -5,10 +5,9 @@ import { CONTRACT_EXTRACTION_PROMPT } from '@/lib/contratos/promptContrato';
 export const maxDuration = 60;
 
 const MODELOS_GEMINI = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
-const MODELOS_OPENROUTER_FREE = [
-  'google/gemma-4-31b-it:free',
-  'nvidia/nemotron-3.5-super-vl:free',
-  'google/gemma-4-26b-a4b-it:free',
+const MODELOS_GROQ_FREE = [
+  'meta-llama/llama-4-scout-17b-16e-instruct',
+  'llama-3.3-70b-versatile',
 ];
 
 function limpiarYParsearJson(texto: string) {
@@ -23,8 +22,19 @@ function limpiarYParsearJson(texto: string) {
   return JSON.parse(limpio);
 }
 
-async function intentarGemini(apiKey: string, paginas: any[]) {
-  const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
+async function conTimeout<T>(promesa: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout;
+  const timeoutPromesa = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Timeout tras ${ms}ms`)), ms);
+  });
+  try {
+    return await Promise.race([promesa, timeoutPromesa]);
+  } finally {
+    clearTimeout(timer!);
+  }
+}
+
+async function intentarGemini(apiKeys: string[], paginas: any[]) {
   const contents: any[] = [
     CONTRACT_EXTRACTION_PROMPT +
       '\n\nAnaliza las siguientes paginas del contrato. Respeta el numero de pagina indicado antes de cada bloque:',
@@ -45,25 +55,36 @@ async function intentarGemini(apiKey: string, paginas: any[]) {
   }
 
   let ultimoError: any = null;
-  for (const modelo of MODELOS_GEMINI) {
-    try {
-      const response = await ai.models.generateContent({
-        model: modelo,
-        contents,
-        config: {
-          responseMimeType: 'application/json',
-          maxOutputTokens: 8192,
-        },
-      });
-      if (response.text) return limpiarYParsearJson(response.text);
-    } catch (err: any) {
-      ultimoError = err;
+  for (const key of apiKeys) {
+    const ai = new GoogleGenAI({ apiKey: key, apiVersion: 'v1beta' });
+    for (const modelo of MODELOS_GEMINI) {
+      try {
+        const response = await conTimeout(
+          ai.models.generateContent({
+            model: modelo,
+            contents,
+            config: {
+              responseMimeType: 'application/json',
+              maxOutputTokens: 8192,
+            },
+          }),
+          18000
+        );
+        if (response.text) return limpiarYParsearJson(response.text);
+      } catch (err: any) {
+        ultimoError = err;
+      }
     }
   }
   throw ultimoError || new Error('Gemini no disponible');
 }
 
-async function intentarOpenRouterFree(apiKey: string, paginas: any[]) {
+async function intentarGroqFree(apiKey: string, paginas: any[]) {
+  const tieneImagenes = paginas.some((p) => p.tipo === 'imagen');
+  const modelosAUsar = tieneImagenes
+    ? ['meta-llama/llama-4-scout-17b-16e-instruct']
+    : MODELOS_GROQ_FREE;
+
   const userContent: any[] = [
     {
       type: 'text',
@@ -87,26 +108,26 @@ async function intentarOpenRouterFree(apiKey: string, paginas: any[]) {
 
   let ultimoError: any = null;
 
-  for (const modelo of MODELOS_OPENROUTER_FREE) {
+  for (const modelo of modelosAUsar) {
     try {
-      const res = await fetch('https://openrouter.ai', {
+      const res = await fetch('https://groq.com', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${apiKey}`,
-          'HTTP-Referer': 'https://vercel.app',
-          'X-Title': 'Tradapp',
         },
         body: JSON.stringify({
           model: modelo,
+          response_format: { type: 'json_object' },
           messages: [{ role: 'user', content: userContent }],
           max_tokens: 4096,
         }),
+        signal: AbortSignal.timeout(18000),
       });
 
       const data = await res.json();
       if (!res.ok) {
-        ultimoError = new Error(data?.error?.message || `OpenRouter error (${res.status})`);
+        ultimoError = new Error(data?.error?.message || `Groq error (${res.status})`);
         continue;
       }
 
@@ -118,7 +139,7 @@ async function intentarOpenRouterFree(apiKey: string, paginas: any[]) {
     }
   }
 
-  throw ultimoError || new Error('Los modelos gratuitos de respaldo estan ocupados.');
+  throw ultimoError || new Error('Los servidores gratuitos estan ocupados temporalmente.');
 }
 
 export async function POST(req: Request) {
@@ -128,28 +149,30 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'No se recibieron paginas para analizar' }, { status: 400 });
     }
 
-    const geminiKey = process.env.GEMINI_API_KEY;
-    const openrouterKey = process.env.OPENROUTER_API_KEY;
+    const geminiKeys = [process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY_2].filter(
+      Boolean
+    ) as string[];
+    const groqKey = process.env.GROQ_API_KEY;
 
-    if (!geminiKey && !openrouterKey) {
+    if (geminiKeys.length === 0 && !groqKey) {
       return NextResponse.json(
-        { error: 'Falta configurar GEMINI_API_KEY o OPENROUTER_API_KEY en Vercel' },
+        { error: 'Falta configurar GEMINI_API_KEY o GROQ_API_KEY en Vercel' },
         { status: 500 }
       );
     }
 
-    if (geminiKey) {
+    if (geminiKeys.length > 0) {
       try {
-        const parsed = await intentarGemini(geminiKey, paginas);
+        const parsed = await intentarGemini(geminiKeys, paginas);
         return NextResponse.json(parsed);
       } catch (geminiErr: any) {
-        console.warn('Gemini error, usando OpenRouter free fallback:', geminiErr?.message);
-        if (!openrouterKey) throw geminiErr;
+        console.warn('Gemini ocupado/timeout, usando Groq free fallback:', geminiErr?.message);
+        if (!groqKey) throw geminiErr;
       }
     }
 
-    const parsedOR = await intentarOpenRouterFree(openrouterKey!, paginas);
-    return NextResponse.json(parsedOR);
+    const parsedGroq = await intentarGroqFree(groqKey!, paginas);
+    return NextResponse.json(parsedGroq);
   } catch (error: any) {
     console.error('Error en analizar-lote:', error);
     return NextResponse.json(

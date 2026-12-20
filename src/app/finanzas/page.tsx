@@ -11,13 +11,15 @@ import { exportarReporteFinanzasExcel } from '@/lib/finanzas/exportarFinanzasExc
 import { PanelBalances, FiltroBalance } from '@/components/finanzas/PanelBalances';
 import { FormMovimiento } from '@/components/finanzas/FormMovimiento';
 import { ListaMovimientos } from '@/components/finanzas/ListaMovimientos';
+import { useObra } from '@/context/ObraContext';
 
 export default function FinanzasPage() {
   const supabase = createClient();
   const [idioma, setIdioma] = useState<'es' | 'en'>('es');
   const [modoLocal, setModoLocal] = useState<boolean>(false);
   const [orgId, setOrgId] = useState<string | null>(null);
-  const [proyectoId, setProyectoId] = useState<string | null>(null);
+  const { obraActiva } = useObra();
+  const proyectoId = obraActiva?.id || null;
   const [usuarioActual, setUsuarioActual] = useState<string>('Usuario Crew');
 
   const [bloques, setBloques] = useState<BloqueObra[]>([]);
@@ -32,20 +34,24 @@ export default function FinanzasPage() {
   const [errorGuardado, setErrorGuardado] = useState<string>('');
 
   useEffect(() => {
+    setBloques([]);
+    setExtras([]);
+    setMovimientos([]);
     cargarTodo();
-  }, []);
+  }, [proyectoId]);
 
   const cargarTodo = async () => {
     const { data: userData } = await supabase.auth.getUser();
 
     if (!userData?.user) {
       setModoLocal(true);
-      const bLocal = localStorage.getItem('tradapp_bloques');
-      const eLocal = localStorage.getItem('tradapp_extras');
-      const mLocal = localStorage.getItem('tradapp_movimientos');
-      if (bLocal) setBloques(JSON.parse(bLocal));
-      if (eLocal) setExtras(JSON.parse(eLocal));
-      if (mLocal) setMovimientos(JSON.parse(mLocal));
+      const k = proyectoId || 'default';
+      const bLocal = localStorage.getItem('tradapp_bloques_' + k) || (k === 'default' ? localStorage.getItem('tradapp_bloques') : null);
+      const eLocal = localStorage.getItem('tradapp_extras_' + k) || (k === 'default' ? localStorage.getItem('tradapp_extras') : null);
+      const mLocal = localStorage.getItem('tradapp_movimientos_' + k) || (k === 'default' ? localStorage.getItem('tradapp_movimientos') : null);
+      try { setBloques(bLocal ? JSON.parse(bLocal) : []); } catch { setBloques([]); }
+      try { setExtras(eLocal ? JSON.parse(eLocal) : []); } catch { setExtras([]); }
+      try { setMovimientos(mLocal ? JSON.parse(mLocal) : []); } catch { setMovimientos([]); }
       return;
     }
 
@@ -60,9 +66,7 @@ export default function FinanzasPage() {
     const oid = perfil?.organizacion_id || null;
     setOrgId(oid);
 
-    const { data: proyectos } = await supabase.from('proyectos').select('id').limit(1);
-    const pid = proyectos?.[0]?.id || null;
-    setProyectoId(pid);
+    const pid = proyectoId;
 
     if (pid) {
       const { data: bData } = await supabase.from('bloques_obra').select('*').eq('proyecto_id', pid);
@@ -71,13 +75,16 @@ export default function FinanzasPage() {
       if (eData) setExtras(eData as TrabajoExtra[]);
     }
 
-    if (oid) {
+    if (oid && pid) {
       const { data: mData } = await supabase
         .from('movimientos_financieros')
         .select('*')
         .eq('organizacion_id', oid)
+        .eq('proyecto_id', pid)
         .order('fecha', { ascending: false });
-      if (mData) setMovimientos(mData as MovimientoFinanciero[]);
+      setMovimientos((mData as MovimientoFinanciero[]) || []);
+    } else {
+      setMovimientos([]);
     }
   };
 
@@ -93,7 +100,7 @@ export default function FinanzasPage() {
         ? movimientos.map((m) => (m.id === idEdicion ? { ...datos, id: idEdicion } : m))
         : [{ ...datos, id: 'mov-' + Date.now() }, ...movimientos];
       setMovimientos(lista);
-      localStorage.setItem('tradapp_movimientos', JSON.stringify(lista));
+      localStorage.setItem('tradapp_movimientos_' + (proyectoId || 'default'), JSON.stringify(lista));
       setGuardando(false);
       setMostrarForm(false);
       setMovimientoAEditar(null);
@@ -143,7 +150,7 @@ export default function FinanzasPage() {
     const filtrados = movimientos.filter((m) => m.id !== id);
     setMovimientos(filtrados);
     if (modoLocal || id.startsWith('mov-')) {
-      localStorage.setItem('tradapp_movimientos', JSON.stringify(filtrados));
+      localStorage.setItem('tradapp_movimientos_' + (proyectoId || 'default'), JSON.stringify(filtrados));
       return;
     }
     await supabase.from('movimientos_financieros').delete().eq('id', id);
@@ -235,7 +242,7 @@ export default function FinanzasPage() {
           <div>
             <h1 className="text-xl font-extrabold flex items-center gap-2">
               <DollarSign className="w-5 h-5 text-emerald-600" />
-              {idioma === 'es' ? 'Tradapp - Finanzas' : 'Tradapp - Finances'}
+              {obraActiva?.nombre || (idioma === 'es' ? 'Tradapp - Finanzas' : 'Tradapp - Finances')}
             </h1>
             <p className="text-xs text-slate-500">
               {idioma === 'es'

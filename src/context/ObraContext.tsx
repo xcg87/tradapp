@@ -33,12 +33,23 @@ export function ObraProvider({ children }: { children: React.ReactNode }) {
   const recargarObras = useCallback(async () => {
     setCargandoObras(true);
     try {
+      const { data: userData } = await supabase.auth.getUser();
+      if (!userData?.user) {
+        setObras([]);
+        setObraActivaId(null);
+        setCargandoObras(false);
+        return;
+      }
+
       const { data, error } = await supabase
         .from('proyectos')
         .select('*')
         .order('created_at', { ascending: true });
 
-      if (!error && data && data.length > 0) {
+      if (error) {
+        console.error('Error cargando obras:', error.message);
+        setObras([]);
+      } else if (data && data.length > 0) {
         setObras(data);
         const guardada = typeof window !== 'undefined'
           ? localStorage.getItem('tradapp_obra_activa_id')
@@ -54,7 +65,7 @@ export function ObraProvider({ children }: { children: React.ReactNode }) {
         setObraActivaId(null);
       }
     } catch (err) {
-      console.error('Error cargando obras:', err);
+      console.error('Error en recargarObras:', err);
     } finally {
       setCargandoObras(false);
     }
@@ -62,7 +73,18 @@ export function ObraProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     recargarObras();
-  }, [recargarObras]);
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) {
+        recargarObras();
+      } else {
+        setObras([]);
+        setObraActivaId(null);
+      }
+    });
+    return () => {
+      listener.subscription.unsubscribe();
+    };
+  }, [recargarObras, supabase]);
 
   const seleccionarObra = (obraId: string) => {
     setObraActivaId(obraId);
@@ -73,18 +95,22 @@ export function ObraProvider({ children }: { children: React.ReactNode }) {
 
   const crearObra = async (datos: { nombre: string; contratista?: string; direccion?: string }): Promise<Obra | null> => {
     try {
+      const { data: userData } = await supabase.auth.getUser();
+      const userId = userData?.user?.id;
+
       let orgId = obras[0]?.organizacion_id;
-      if (!orgId) {
-        const { data: orgs } = await supabase.from('organizaciones').select('id').limit(1);
-        orgId = orgs?.[0]?.id;
-      }
-      if (!orgId) {
-        const { data: nuevaOrg } = await supabase
-          .from('organizaciones')
-          .insert({ nombre: 'Crew Principal', tipo: 'CUADRILLA' })
-          .select('id')
+      if (!orgId && userId) {
+        const { data: perfil } = await supabase
+          .from('perfiles')
+          .select('organizacion_id')
+          .eq('id', userId)
           .single();
-        orgId = nuevaOrg?.id;
+        orgId = perfil?.organizacion_id;
+      }
+
+      if (!orgId) {
+        alert('No se encontró tu organización activa. Inicia sesión nuevamente.');
+        return null;
       }
 
       const { data, error } = await supabase
@@ -101,14 +127,16 @@ export function ObraProvider({ children }: { children: React.ReactNode }) {
 
       if (error || !data) {
         console.error('Error creando obra:', error);
+        alert('Error guardando obra en Supabase: ' + (error?.message || 'Error desconocido'));
         return null;
       }
 
       setObras((prev) => [...prev, data]);
       seleccionarObra(data.id);
       return data;
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error en crearObra:', err);
+      alert('Error creando obra: ' + (err?.message || 'Error'));
       return null;
     }
   };

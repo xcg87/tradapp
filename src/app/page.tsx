@@ -1,4 +1,5 @@
 ﻿'use client';
+import { SelectorObra } from '@/components/SelectorObra';
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -127,6 +128,10 @@ export default function HomePage() {
           />
         ) : (
           <div className="space-y-4">
+            <div className="bg-white p-3.5 rounded-2xl border-2 border-blue-100 shadow-sm">
+              <SelectorObra lang={idioma} fullWidth />
+            </div>
+
             {/* Tarjeta 1: Units Manager */}
             <Link
               href="/unidades"

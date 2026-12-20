@@ -1,5 +1,6 @@
 ﻿'use client';
 import { SelectorObra } from '@/components/SelectorObra';
+import { useObra } from '@/context/ObraContext';
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -10,6 +11,7 @@ import { AuthOrganizacion } from '@/components/inicio/AuthOrganizacion';
 
 export default function HomePage() {
   const supabase = createClient();
+  const { obraActiva } = useObra();
   const [idioma, setIdioma] = useState<'es' | 'en'>('es');
   const [usuarioEmail, setUsuarioEmail] = useState<string | null>(null);
   const [nombreOrg, setNombreOrg] = useState<string>('');
@@ -20,8 +22,10 @@ export default function HomePage() {
   const [totalGanado, setTotalGanado] = useState<number>(0);
 
   useEffect(() => {
+    setValorTotalObra(0);
+    setTotalGanado(0);
     verificarSesion();
-  }, []);
+  }, [obraActiva?.id]);
 
   const verificarSesion = async () => {
     setCargando(true);
@@ -40,14 +44,16 @@ export default function HomePage() {
       const orgInfo: any = perfil?.organizaciones;
       if (orgInfo?.nombre) setNombreOrg(orgInfo.nombre);
 
-      const { data: proyectos } = await supabase.from('proyectos').select('id').limit(1);
-      const pid = proyectos?.[0]?.id;
+      const pid = obraActiva?.id;
       if (pid) {
         const { data: bData } = await supabase.from('bloques_obra').select('*').eq('proyecto_id', pid);
         const { data: eData } = await supabase.from('trabajos_extras').select('*').eq('proyecto_id', pid);
         const tot = calcularTotalesObra((bData as BloqueObra[]) || [], (eData as TrabajoExtra[]) || []);
         setValorTotalObra(tot.totalContratado);
         setTotalGanado(tot.totalGanado);
+      } else {
+        setValorTotalObra(0);
+        setTotalGanado(0);
       }
     } else {
       cargarResumenLocal();
@@ -56,12 +62,14 @@ export default function HomePage() {
   };
 
   const cargarResumenLocal = () => {
-    const bLocal = localStorage.getItem('tradapp_bloques');
-    const eLocal = localStorage.getItem('tradapp_extras');
-    const tot = calcularTotalesObra(
-      bLocal ? JSON.parse(bLocal) : [],
-      eLocal ? JSON.parse(eLocal) : []
-    );
+    const k = obraActiva?.id || 'default';
+    const bLocal = localStorage.getItem('tradapp_bloques_' + k) || (k === 'default' ? localStorage.getItem('tradapp_bloques') : null);
+    const eLocal = localStorage.getItem('tradapp_extras_' + k) || (k === 'default' ? localStorage.getItem('tradapp_extras') : null);
+    const safeParse = (v: string | null) => {
+      if (!v || !v.trim()) return [];
+      try { const d = JSON.parse(v); return Array.isArray(d) ? d : []; } catch { return []; }
+    };
+    const tot = calcularTotalesObra(safeParse(bLocal), safeParse(eLocal));
     setValorTotalObra(tot.totalContratado);
     setTotalGanado(tot.totalGanado);
   };

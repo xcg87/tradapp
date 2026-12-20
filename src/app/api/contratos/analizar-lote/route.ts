@@ -4,7 +4,7 @@ import { CONTRACT_EXTRACTION_PROMPT } from '@/lib/contratos/promptContrato';
 
 export const maxDuration = 60;
 
-const MODELOS_FALLBACK = ['gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+const MODELOS_FALLBACK = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview'];
 
 function limpiarYParsearJson(texto: string) {
   let limpio = texto.trim();

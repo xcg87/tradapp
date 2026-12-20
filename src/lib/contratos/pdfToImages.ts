@@ -30,6 +30,7 @@ export async function convertirPdfAImagenes(
     canvas.width = viewport.width;
 
     await page.render({
+      canvas: canvas,
       canvasContext: context,
       viewport: viewport,
     }).promise;
@@ -43,3 +44,4 @@ export async function convertirPdfAImagenes(
 
   return paginas;
 }
+

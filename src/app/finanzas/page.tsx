@@ -1,4 +1,5 @@
 ﻿'use client';
+import ModuleHeader from '@/components/ModuleHeader';
 
 import React, { useEffect, useState } from 'react';
 import { DollarSign, Building2 } from 'lucide-react';
@@ -226,7 +227,9 @@ export default function FinanzasPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-6 text-slate-900 pb-24">
+    <>
+      <ModuleHeader titleEs="Finanzas" titleEn="Finances" lang={idioma} />
+      <div className="min-h-screen bg-slate-50 p-4 md:p-6 text-slate-900 pb-24">
       <div className="max-w-3xl mx-auto space-y-5">
         <div className="flex items-center justify-between bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
           <div>
@@ -298,6 +301,7 @@ setMovimientoAEditar(null);
 {filtroActivo !== 'PENDIENTE' && (<ListaMovimientos idioma={idioma} movimientos={movimientosFiltrados} onEditar={abrirEditar} onEliminar={handleEliminar} />)}
       </div>
     </div>
+    </>
   );
 }
 

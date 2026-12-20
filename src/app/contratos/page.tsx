@@ -1,4 +1,5 @@
 ﻿'use client';
+import ModuleHeader from '@/components/ModuleHeader';
 
 import React, { useState } from 'react';
 import { FileText, CheckCircle2, AlertTriangle, FileSpreadsheet, Loader2 } from 'lucide-react';
@@ -82,7 +83,9 @@ export default function ContratosPage() {
   const totalConfirmadasPorUsuario = listaConfirmadas.filter((a) => a.confirmadaPorUsuario).length;
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-8 text-slate-900">
+    <>
+      <ModuleHeader titleEs="Auditoria de Contratos" titleEn="Contract Audit" lang={idioma} />
+      <div className="min-h-screen bg-slate-50 p-4 md:p-8 text-slate-900">
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl shadow-sm border border-slate-200">
           <div>
@@ -170,6 +173,7 @@ export default function ContratosPage() {
         )}
       </div>
     </div>
+    </>
   );
 }
 

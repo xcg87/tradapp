@@ -1,4 +1,5 @@
 ﻿'use client';
+import ModuleHeader from '@/components/ModuleHeader';
 
 import React, { useEffect, useState } from 'react';
 import { Building2, Plus, Wrench, AlertCircle, ArrowRight } from 'lucide-react';
@@ -161,7 +162,9 @@ export default function UnidadesPage() {
   const { totalContratado, totalGanado } = calcularTotalesObra(bloques, extras);
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-6 text-slate-900 pb-24">
+    <>
+      <ModuleHeader titleEs="Obra y Unidades" titleEn="Units Manager" lang={idioma} />
+      <div className="min-h-screen bg-slate-50 p-4 md:p-6 text-slate-900 pb-24">
       <div className="max-w-3xl mx-auto space-y-5">
         <div className="flex items-center justify-between bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
           <div>
@@ -282,6 +285,7 @@ onCancelar={() => setMostrarFormExtra(false)}
         <ListaObra idioma={idioma} bloques={bloques} extras={extras} onActualizarAvance={handleActualizarAvance} onEliminarBloque={handleEliminarBloque} onToggleExtra={toggleExtraCompletado} onEliminarExtra={eliminarExtra} />
       </div>
     </div>
+    </>
   );
 }
 

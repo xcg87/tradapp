@@ -4,11 +4,11 @@ import { CONTRACT_EXTRACTION_PROMPT } from '@/lib/contratos/promptContrato';
 
 export const maxDuration = 60;
 
-const MODELOS_FALLBACK = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+const MODELOS_FALLBACK = ['gemini-3.5-flash-lite', 'gemini-2.5-flash'];
 
 function limpiarYParsearJson(texto: string) {
   let limpio = texto.trim();
-  limpio = limpio.replace(/^`(?:json)?\s*/i, '').replace(/\s*`$/i, '');
+  limpio = limpio.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
   limpio = limpio.replace(/,\s*([}\]])/g, '');
   return JSON.parse(limpio);
 }
@@ -25,7 +25,6 @@ async function generarConReintentos(ai: GoogleGenAI, contents: any[]) {
           responseMimeType: 'application/json',
           temperature: 0.1,
           maxOutputTokens: 8192,
-          thinkingConfig: { thinkingBudget: 0 },
         },
       });
       if (response.text) {

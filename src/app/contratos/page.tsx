@@ -1,7 +1,8 @@
 ﻿'use client';
 import ModuleHeader from '@/components/ModuleHeader';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useObra } from '@/context/ObraContext';
 import { FileText, CheckCircle2, AlertTriangle, FileSpreadsheet, Loader2 } from 'lucide-react';
 import { convertirPdfAImagenes } from '@/lib/contratos/pdfToImages';
 import { ActividadContrato } from '@/lib/contratos/promptContrato';
@@ -9,6 +10,8 @@ import { exportarReporteContratoExcel } from '@/lib/contratos/exportarExcel';
 import { TarjetaActividad } from '@/components/contratos/TarjetaActividad';
 
 export default function ContratosPage() {
+  const { obraActiva } = useObra();
+  const obraKey = obraActiva?.id || 'default';
   const [idioma, setIdioma] = useState<'es' | 'en'>('es');
   const [archivoNombre, setArchivoNombre] = useState<string>('');
   const [cargando, setCargando] = useState<boolean>(false);
@@ -18,9 +21,39 @@ export default function ContratosPage() {
   const [totalContratoTexto, setTotalContratoTexto] = useState<number | null>(null);
   const [paginasLeidas, setPaginasLeidas] = useState<number>(0);
 
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('tradapp_contrato_' + obraKey);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        setArchivoNombre(saved.archivoNombre || '');
+        setActividades(Array.isArray(saved.actividades) ? saved.actividades : []);
+        setTotalContratoTexto(saved.totalContratoTexto ?? null);
+        setPaginasLeidas(saved.paginasLeidas || 0);
+      } else {
+        setArchivoNombre('');
+        setActividades([]);
+        setTotalContratoTexto(null);
+        setPaginasLeidas(0);
+      }
+    } catch {
+      setActividades([]);
+    }
+  }, [obraKey]);
+
   const handleSubirPdf = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    const hoy = new Date().toISOString().slice(0, 10);
+    const usoKey = 'tradapp_beta_scans_' + hoy;
+    const usadosHoy = Number(localStorage.getItem(usoKey) || '0');
+    if (usadosHoy >= 3) {
+      setError(idioma === 'es'
+        ? 'Limite de Beta alcanzado: maximo 3 contratos analizados por dia para proteger la cuota gratuita de IA.'
+        : 'Beta limit reached: maximum 3 contract scans per day to protect free AI quota.');
+      return;
+    }
 
     setArchivoNombre(file.name);
     setCargando(true);
@@ -34,6 +67,11 @@ export default function ContratosPage() {
         setProgreso(idioma === 'es' ? 'Preparando pagina ' + actual + ' de ' + total + '...' : 'Preparing page ' + actual + ' of ' + total + '...');
       });
 
+      if (paginas.length > 15) {
+        throw new Error(idioma === 'es'
+          ? `Este PDF tiene ${paginas.length} paginas. En la version Beta el maximo es 15 paginas por archivo.`
+          : `This PDF has ${paginas.length} pages. Beta version supports up to 15 pages per file.`);
+      }
       setPaginasLeidas(paginas.length);
       const tamanoLote = 1;
       let acumuladas: ActividadContrato[] = [];
@@ -81,7 +119,18 @@ export default function ContratosPage() {
     }
   };
 
-  const toggleConfirmar = (id: string) => setActividades((prev) => prev.map((act) => (act.id === id ? { ...act, confirmadaPorUsuario: !act.confirmadaPorUsuario } : act)));
+  const guardarCambiosActividades = (lista: ActividadContrato[]) => {
+    try {
+      const raw = localStorage.getItem('tradapp_contrato_' + obraKey);
+      const prev = raw ? JSON.parse(raw) : {};
+      localStorage.setItem('tradapp_contrato_' + obraKey, JSON.stringify({ ...prev, actividades: lista }));
+    } catch {}
+  };
+  const toggleConfirmar = (id: string) => setActividades((prev) => {
+    const next = prev.map((act) => (act.id === id ? { ...act, confirmadaPorUsuario: !act.confirmadaPorUsuario } : act));
+    guardarCambiosActividades(next);
+    return next;
+  });
   const confirmarTodas = () => setActividades((prev) => prev.map((act) => (act.categoria === 'CONFIRMADA' ? { ...act, confirmadaPorUsuario: true } : act)));
 
   const listaConfirmadas = actividades.filter((a) => a.categoria === 'CONFIRMADA');

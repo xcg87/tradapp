@@ -9,11 +9,13 @@ import { BloqueObra, TrabajoExtra, calcularTotalesObra } from '@/lib/unidades/ti
 import { FormNuevoBloque } from '@/components/unidades/FormNuevoBloque';
 import { FormTrabajoExtra } from '@/components/unidades/FormTrabajoExtra';
 import { ListaObra } from '@/components/unidades/ListaObra';
+import { useObra } from '@/context/ObraContext';
 
 export default function UnidadesPage() {
   const supabase = createClient();
   const [idioma, setIdioma] = useState<'es' | 'en'>('es');
-  const [proyectoId, setProyectoId] = useState<string | null>(null);
+  const { obraActiva } = useObra();
+  const proyectoId = obraActiva?.id || null;
   const [modoLocal, setModoLocal] = useState<boolean>(false);
   const [bloques, setBloques] = useState<BloqueObra[]>([]);
   const [extras, setExtras] = useState<TrabajoExtra[]>([]);
@@ -22,7 +24,7 @@ export default function UnidadesPage() {
 
   useEffect(() => {
     cargarObra();
-  }, []);
+  }, [proyectoId]);
 
   const cargarObra = async () => {
     const { data: userData } = await supabase.auth.getUser();
@@ -35,26 +37,7 @@ export default function UnidadesPage() {
       return;
     }
 
-    const { data: proyectos } = await supabase.from('proyectos').select('id').limit(1);
-    let pid = proyectos?.[0]?.id || null;
-
-    if (!pid) {
-      const { data: perfil } = await supabase
-        .from('perfiles')
-        .select('organizacion_id')
-        .eq('id', userData.user.id)
-        .single();
-      if (perfil?.organizacion_id) {
-        const { data: nuevo } = await supabase
-          .from('proyectos')
-          .insert({ organizacion_id: perfil.organizacion_id, nombre: 'Obra HVAC Activa' })
-          .select('id')
-          .single();
-        pid = nuevo?.id || null;
-      }
-    }
-
-    setProyectoId(pid);
+    const pid = proyectoId;
     if (pid) {
       const { data: bData } = await supabase
         .from('bloques_obra')

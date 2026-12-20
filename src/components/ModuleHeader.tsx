@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { SelectorObra } from '@/components/SelectorObra';
 import { ArrowLeft, LayoutDashboard, FileText, DollarSign, Wrench } from 'lucide-react';
 
 interface ModuleHeaderProps {
@@ -59,6 +60,7 @@ export default function ModuleHeader({ titleEs, titleEn, lang = 'es' }: ModuleHe
           </h1>
         </div>
 
+        <SelectorObra lang={lang} />
         {/* Accesos rápidos a las opciones principales */}
         <nav className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
           {navItems.map((item) => {

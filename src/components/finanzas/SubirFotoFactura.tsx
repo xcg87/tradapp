@@ -30,7 +30,7 @@ export function SubirFotoFactura({ idioma, categoriaGasto, conceptoActual, onDet
         body: JSON.stringify({ imagenBase64 }),
       });
 
-      const data = await res.json();
+      const raw = await res.text(); const data = raw ? JSON.parse(raw) : {};
 
       if (data.legible && data.total !== null && Number(data.total) > 0) {
         const valor = Number(data.total);

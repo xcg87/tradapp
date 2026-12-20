@@ -37,7 +37,7 @@ export function SelectorPagoCrew({ idioma, orgId, modoLocal, onSeleccionarPago }
     if (modoLocal || !orgId) {
       const guardados = localStorage.getItem('tradapp_crew');
       if (guardados) {
-        const lista: IntegranteCrew[] = JSON.parse(guardados);
+        let lista: IntegranteCrew[] = []; try { const d = JSON.parse(guardados); if (Array.isArray(d)) lista = d; } catch {}
         setIntegrantes(lista);
         if (lista.length > 0 && !seleccionadoId) {
           elegirIntegrante(lista[0], lista[0].modalidad_pago);

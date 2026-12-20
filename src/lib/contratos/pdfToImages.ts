@@ -24,8 +24,6 @@ export async function convertirPdfAImagenes(
     if (onProgreso) onProgreso(numPagina, totalPaginas);
 
     const page = await pdf.getPage(numPagina);
-
-    // 1. Intentar extraer texto nativo del PDF primero (costo casi cero, sin imagen)
     const textContent = await page.getTextContent();
     const textoLimpio = textContent.items
       .map((item: any) => ('str' in item ? item.str : ''))
@@ -42,7 +40,6 @@ export async function convertirPdfAImagenes(
       continue;
     }
 
-    // 2. Fallback a imagen JPEG solo si la pagina es escaneada o tiene muy poco texto
     const viewport = page.getViewport({ scale: 1.4 });
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');

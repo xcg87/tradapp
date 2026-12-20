@@ -27,17 +27,21 @@ async function intentarGemini(apiKey: string, paginas: any[]) {
   const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
   const contents: any[] = [
     CONTRACT_EXTRACTION_PROMPT +
-      '\n\nAnaliza las siguientes paginas del contrato. Respeta el numero de pagina indicado antes de cada imagen:',
+      '\n\nAnaliza las siguientes paginas del contrato. Respeta el numero de pagina indicado antes de cada bloque:',
   ];
 
   for (const p of paginas) {
-    contents.push('--- PAGINA ' + p.pagina + ' ---');
-    contents.push({
-      inlineData: {
-        mimeType: 'image/jpeg',
-        data: p.base64.split(',')[1],
-      },
-    });
+    contents.push(`--- PAGINA ${p.pagina} (${p.tipo === 'imagen' ? 'ESCANEADA' : 'TEXTO'}) ---`);
+    if (p.tipo === 'texto' && p.texto) {
+      contents.push(p.texto);
+    } else if (p.base64) {
+      contents.push({
+        inlineData: {
+          mimeType: 'image/jpeg',
+          data: p.base64.split(',')[1],
+        },
+      });
+    }
   }
 
   let ultimoError: any = null;
@@ -71,10 +75,14 @@ async function intentarOpenRouterFree(apiKey: string, paginas: any[]) {
 
   for (const p of paginas) {
     userContent.push({ type: 'text', text: `--- PAGINA ${p.pagina} ---` });
-    userContent.push({
-      type: 'image_url',
-      image_url: { url: p.base64 },
-    });
+    if (p.tipo === 'texto' && p.texto) {
+      userContent.push({ type: 'text', text: p.texto });
+    } else if (p.base64) {
+      userContent.push({
+        type: 'image_url',
+        image_url: { url: p.base64 },
+      });
+    }
   }
 
   let ultimoError: any = null;
@@ -135,7 +143,7 @@ export async function POST(req: Request) {
         const parsed = await intentarGemini(geminiKey, paginas);
         return NextResponse.json(parsed);
       } catch (geminiErr: any) {
-        console.warn('Gemini 503/error, usando OpenRouter free fallback:', geminiErr?.message);
+        console.warn('Gemini error, usando OpenRouter free fallback:', geminiErr?.message);
         if (!openrouterKey) throw geminiErr;
       }
     }
